@@ -1,0 +1,6 @@
+{
+  "name": "Horizon Line",
+  "description": "An offline-first outdoor field guide designed to orient you to the horizon and get you off your screen in under 20 seconds.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

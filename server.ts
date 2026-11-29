@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { GoogleGenAI, ThinkingLevel } from '@google/genai';
 import express from 'express';
 import fs from 'fs';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -87,6 +88,7 @@ async function generateWithRetry(
 
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   const port = Number(process.env.PORT) || 3000;
 
   app.use(express.json({ limit: '12mb' }));
@@ -206,8 +208,31 @@ async function startServer() {
   });
 
   if (process.env.NODE_ENV !== 'production') {
+    const isHmrDisabled = process.env.DISABLE_HMR === 'true';
+    const disableHmrClientPlugin = isHmrDisabled
+      ? [
+          {
+            name: 'disable-hmr-client-ws',
+            transform(code: string, id: string) {
+              if (!id.includes('vite/dist/client/client.mjs')) return null;
+              const noopSocketExpr =
+                '({ readyState: 1, OPEN: 1, addEventListener() {}, removeEventListener() {}, send() {}, close() {} })';
+              return {
+                code: code.replace(/new WebSocket\([^)]+\)/g, noopSocketExpr),
+                map: null,
+              };
+            },
+          },
+        ]
+      : [];
+
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      plugins: disableHmrClientPlugin,
+      server: {
+        middlewareMode: true,
+        hmr: isHmrDisabled ? false : true,
+        ws: isHmrDisabled ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -221,7 +246,7 @@ async function startServer() {
     }
   }
 
-  app.listen(port, '0.0.0.0', () => {
+  httpServer.listen(port, '0.0.0.0', () => {
     console.log(`Horizon Line server listening on http://0.0.0.0:${port}`);
   });
 }
